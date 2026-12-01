@@ -157,6 +157,27 @@ describe('buildNodeChildEnv', () => {
       ORCHESTRA_NODE_EXEC_PATH: '/custom/node',
     })
   })
+
+  it('preserves ELECTRON_RUN_AS_NODE when daemon running under Electron-as-Node spawns pty-subprocess', () => {
+    const env = buildNodeChildEnv(
+      { ORCHESTRA_NODE_EXEC_PATH: '/home/user/.local/opt/orchestra/orchestra' },
+      createContext({
+        env: {
+          ELECTRON_RUN_AS_NODE: '1',
+          PATH: '/usr/bin',
+        },
+        execPath: '/home/user/.local/opt/orchestra/orchestra',
+        versions: {} as NodeJS.ProcessVersions,
+        platform: 'linux',
+      })
+    )
+
+    expect(env).toEqual({
+      ELECTRON_RUN_AS_NODE: '1',
+      PATH: '/usr/bin',
+      ORCHESTRA_NODE_EXEC_PATH: '/home/user/.local/opt/orchestra/orchestra',
+    })
+  })
 })
 
 describe('buildCliPath', () => {

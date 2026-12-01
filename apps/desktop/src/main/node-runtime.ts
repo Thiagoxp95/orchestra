@@ -428,7 +428,8 @@ export function buildNodeChildEnv(
   // builders above.
   stripInheritedAgentSession(env)
   const targetExecPath = extraEnv.ORCHESTRA_NODE_EXEC_PATH || context.execPath
-  if (isElectronRuntime(context) && targetExecPath === context.execPath) {
+  const isElectronBinary = isElectronRuntime(context) || context.env.ELECTRON_RUN_AS_NODE === '1'
+  if (isElectronBinary && targetExecPath === context.execPath) {
     env.ELECTRON_RUN_AS_NODE = '1'
   } else {
     delete env.ELECTRON_RUN_AS_NODE
