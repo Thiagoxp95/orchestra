@@ -55,6 +55,17 @@ mac:
     # braces.
     - LSAppNapIsDisabled: true
   notarize: true
+linux:
+  executableName: orchestra
+  icon: build/icon.png
+  category: Development
+  target:
+    - target: tar.gz
+      arch:
+        - x64
+    - target: AppImage
+      arch:
+        - x64
 npmRebuild: true
 publish:
   provider: github

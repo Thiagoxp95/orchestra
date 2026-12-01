@@ -432,7 +432,7 @@ async function createWindow(): Promise<void> {
     height: workArea.height,
     minWidth: 800,
     minHeight: 600,
-    titleBarStyle: 'hiddenInset',
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
