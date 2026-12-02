@@ -17,7 +17,7 @@ import { runWorktreeCreation } from '../utils/worktree-creation'
  */
 export function useRemoteWorktree(): void {
   useEffect(() => {
-    return window.electronAPI.onRemoteCreateWorktree(({ workspaceId, branch, selectedActionIds, spinUp, origin }) => {
+    return window.electronAPI.onRemoteCreateWorktree(({ workspaceId, branch, selectedActionIds, spinUp, model, effort, origin }) => {
       const state = useAppStore.getState()
       const workspace = state.workspaces[workspaceId]
       if (!workspace) return
@@ -34,7 +34,7 @@ export function useRemoteWorktree(): void {
           createSession: (wid, cmd, status, idx) => state.createSession(wid, cmd, undefined, undefined, undefined, status, undefined, idx, undefined, origin),
         },
         workspaceId,
-        { branch, selectedActionIds, spinUp },
+        { branch, selectedActionIds, spinUp, choice: { model, effort } },
       )
     })
   }, [])

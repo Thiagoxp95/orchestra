@@ -23,15 +23,8 @@ import {
   buildAgentLaunchProfile,
   buildAgentResumeCommand,
   isResumableAgent,
-  CLAUDE_INTERACTIVE_COMMAND_PREVIEW,
-  CLAUDE_INTERACTIVE_SHELL_COMMAND_PREVIEW,
-  CODEX_INTERACTIVE_COMMAND_PREVIEW,
-  CODEX_INTERACTIVE_SHELL_COMMAND_PREVIEW,
-  CURSOR_INTERACTIVE_COMMAND_PREVIEW,
-  CURSOR_INTERACTIVE_SHELL_COMMAND_PREVIEW,
-  ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW,
-  ANTIGRAVITY_INTERACTIVE_SHELL_COMMAND_PREVIEW,
   isAgentResumeCommand,
+  isBareAgentLaunch,
 } from '../../../shared/action-utils'
 
 function generateId(): string {
@@ -117,31 +110,8 @@ function shouldAutoStartAgentRun(processStatus: ProcessStatus, initialCommand?: 
   // A resumed conversation comes back up waiting for input — same as a bare
   // interactive launch — so it isn't a run that started on its own.
   if (isAgentResumeCommand(initialCommand)) return false
-  if (processStatus === 'claude') {
-    return (
-      initialCommand !== CLAUDE_INTERACTIVE_COMMAND_PREVIEW
-      && initialCommand !== CLAUDE_INTERACTIVE_SHELL_COMMAND_PREVIEW
-    )
-  }
-  if (processStatus === 'codex') {
-    return (
-      initialCommand !== CODEX_INTERACTIVE_COMMAND_PREVIEW
-      && initialCommand !== CODEX_INTERACTIVE_SHELL_COMMAND_PREVIEW
-    )
-  }
-  if (processStatus === 'cursor') {
-    return (
-      initialCommand !== CURSOR_INTERACTIVE_COMMAND_PREVIEW
-      && initialCommand !== CURSOR_INTERACTIVE_SHELL_COMMAND_PREVIEW
-    )
-  }
-  if (processStatus === 'antigravity') {
-    return (
-      initialCommand !== ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW
-      && initialCommand !== ANTIGRAVITY_INTERACTIVE_SHELL_COMMAND_PREVIEW
-    )
-  }
-  return false
+  if (processStatus === 'terminal') return false
+  return !isBareAgentLaunch(initialCommand)
 }
 
 function removeSessionNeedsUserInput(

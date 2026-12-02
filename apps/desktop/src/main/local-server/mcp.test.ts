@@ -200,6 +200,33 @@ describe('mcp', () => {
     expect(mirrorState.workspaces.some((w) => w.id === created.workspaceId)).toBe(false)
   })
 
+  it('launches the agent on the model and effort asked for, and says so', async () => {
+    sent.length = 0
+    const opened = JSON.parse((await call('open_session', { workspaceId: 'w1', agent: 'claude', model: 'fable', effort: 'low' }))?.result.content[0].text)
+    expect(opened.command).toBe('claude --model fable --effort low --dangerously-skip-permissions')
+    const tree = JSON.parse((await call('create_worktree', { workspaceId: 'w1', branch: 'g', spinUp: 'antigravity', model: 'gemini-4-neon-high' }))?.result.content[0].text)
+    expect(tree.command).toBe('agy --model gemini-4-neon-high --dangerously-skip-permissions')
+    expect(sent.map(([kind, , p]) => [kind, p.model, p.effort])).toEqual([
+      ['spawnInTree', 'fable', 'low'],
+      ['createWorktree', 'gemini-4-neon-high', undefined],
+    ])
+  })
+
+  it('leaves model and effort to the defaults when none are asked for', async () => {
+    sent.length = 0
+    const opened = JSON.parse((await call('open_session', { workspaceId: 'w1', agent: 'claude' }))?.result.content[0].text)
+    expect(opened.command).toBe('claude --model opus --effort high --dangerously-skip-permissions')
+    expect('model' in sent[0][2]).toBe(false)
+  })
+
+  it('refuses a model or effort the agent cannot take', async () => {
+    sent.length = 0
+    expect((await call('open_session', { workspaceId: 'w1', agent: 'claude', effort: 'minimal' }))?.result.isError).toBe(true)
+    expect((await call('open_session', { workspaceId: 'w1', agent: 'claude', model: 'opus; rm -rf ~' }))?.result.isError).toBe(true)
+    expect((await call('open_session', { workspaceId: 'w1', agent: 'terminal', model: 'opus' }))?.result.isError).toBe(true)
+    expect(sent).toEqual([])
+  })
+
   it('reports bad input as a tool error', async () => {
     expect((await call('send_input', { sessionId: 'nope' }))?.result.isError).toBe(true)
     expect((await call('send_input', { sessionId: 's1', keys: ['hyper'] }))?.result.isError).toBe(true)

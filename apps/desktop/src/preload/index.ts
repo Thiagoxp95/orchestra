@@ -1,6 +1,7 @@
 // src/preload/index.ts
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
+  AgentReasoningEffort,
   ElectronAPI,
   ClaudeWorkState,
   CreateTerminalOpts,
@@ -388,6 +389,8 @@ const api: ElectronAPI = {
       branch: string
       selectedActionIds: string[]
       spinUp: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null
+      model?: string
+      effort?: AgentReasoningEffort
       origin: 'user' | 'mcp'
     }) => void,
   ) => {
@@ -398,6 +401,8 @@ const api: ElectronAPI = {
         branch: string
         selectedActionIds: string[]
         spinUp: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null
+        model?: string
+        effort?: AgentReasoningEffort
         origin: 'user' | 'mcp'
       },
     ) => callback(data)
@@ -411,6 +416,8 @@ const api: ElectronAPI = {
       workspaceId: string
       treeIndex: number
       agent: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null
+      model?: string
+      effort?: AgentReasoningEffort
       actionId: string | null
       origin: 'user' | 'mcp'
     }) => void,
@@ -421,6 +428,8 @@ const api: ElectronAPI = {
         workspaceId: string
         treeIndex: number
         agent: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null
+        model?: string
+        effort?: AgentReasoningEffort
         actionId: string | null
         origin: 'user' | 'mcp'
       },

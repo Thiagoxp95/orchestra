@@ -1,4 +1,5 @@
 import type { AgentReasoningEffort, CustomAction, ExecLaunchProfile, ResumableAgent } from './types'
+import type { AgentProvider } from './agent-controls'
 
 /**
  * What every claude session starts on unless its action names something else.
@@ -59,7 +60,8 @@ export function getCodexShellCommandBinary(): string {
   return 'codex'
 }
 
-const CURSOR_DEFAULT_ARGS = ['--force', '--model', 'composer-2-fast'] as const
+const CURSOR_DEFAULT_MODEL = 'composer-2-fast'
+const CURSOR_DEFAULT_ARGS = ['--force', '--model', CURSOR_DEFAULT_MODEL] as const
 
 export const CURSOR_INTERACTIVE_COMMAND_PREVIEW = ['agent', ...CURSOR_DEFAULT_ARGS].join(' ')
 export const CURSOR_PRINT_COMMAND_PREVIEW = ['agent', '-p', ...CURSOR_DEFAULT_ARGS].join(' ')
@@ -252,7 +254,7 @@ export function buildActionCommand(
   if (actionType === 'cursor') {
     const parts = [getCursorShellCommandBinary()]
     if (action.printMode) parts.push('-p')
-    parts.push(...CURSOR_DEFAULT_ARGS)
+    parts.push('--force', '--model', shellToken(action.agentModel?.trim() || CURSOR_DEFAULT_MODEL))
     if (action.command) parts.push(shellQuote(action.command))
     return parts.join(' ')
   }
@@ -288,4 +290,88 @@ export function buildAutomationCommand(action: CustomAction): string | undefined
     ? { ...action, printMode: true }
     : action
   return buildActionCommand(forced, { automationStream: true })
+}
+
+/** A model and reasoning effort picked for one agent launch; anything left out keeps the agent's default. */
+export interface AgentLaunchChoice {
+  model?: string
+  effort?: AgentReasoningEffort
+}
+
+/** The efforts each agent CLI takes. Cursor has no effort flag: its model ids carry it. */
+export const AGENT_EFFORTS: Record<AgentProvider, readonly AgentReasoningEffort[]> = {
+  claude: ['low', 'medium', 'high', 'xhigh', 'max'],
+  codex: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+  cursor: [],
+  antigravity: ['low', 'medium', 'high', 'xhigh', 'max'],
+}
+
+const MODEL_ID = /^[A-Za-z0-9._:/@+=,[\]-]{1,120}$/
+
+/** Parses an untrusted model/effort pair for `agent`, throwing a message that names what it accepts. */
+export function parseAgentLaunchChoice(agent: AgentProvider, raw: { model?: unknown; effort?: unknown }): AgentLaunchChoice {
+  const choice: AgentLaunchChoice = {}
+  if (raw.model !== undefined && raw.model !== null && raw.model !== '') {
+    if (typeof raw.model !== 'string' || !MODEL_ID.test(raw.model.trim())) {
+      throw new Error('model must be a CLI model id or alias, such as fable or gemini-4-neon-high')
+    }
+    choice.model = raw.model.trim()
+  }
+  if (raw.effort !== undefined && raw.effort !== null && raw.effort !== '') {
+    const allowed = AGENT_EFFORTS[agent]
+    if (!allowed.includes(raw.effort as AgentReasoningEffort)) {
+      throw new Error(allowed.length
+        ? `${agent} takes effort ${allowed.join(', ')}`
+        : `${agent} takes no effort; pick a model id that carries it`)
+    }
+    choice.effort = raw.effort as AgentReasoningEffort
+  }
+  return choice
+}
+
+/** parseAgentLaunchChoice for payloads already vetted upstream: anything it rejects launches on the defaults. */
+export function parseAgentLaunchChoiceOrDefault(
+  agent: AgentProvider | 'terminal' | null,
+  raw: { model?: unknown; effort?: unknown },
+): AgentLaunchChoice {
+  if (!agent || agent === 'terminal') return {}
+  try {
+    return parseAgentLaunchChoice(agent, raw)
+  } catch {
+    return {}
+  }
+}
+
+/** The interactive command a spun-up agent starts with; a choice swaps in its model and effort for the defaults. */
+export function buildAgentSpinUpCommand(agent: AgentProvider | 'terminal', choice: AgentLaunchChoice = {}): string | undefined {
+  if (agent === 'terminal') return undefined
+  return buildActionCommand({
+    id: '',
+    name: '',
+    icon: '',
+    command: '',
+    keybinding: '',
+    runOnWorktreeCreation: false,
+    actionType: agent,
+    agentModel: choice.model,
+    agentReasoningEffort: choice.effort,
+  })
+}
+
+const LAUNCH_CHOICE_FLAGS = / (?:--model|--effort) \S+| -c model_reasoning_effort="[a-z]+"/g
+const BARE_LAUNCH_SHAPES = new Set(
+  [
+    CLAUDE_INTERACTIVE_COMMAND_PREVIEW,
+    CODEX_INTERACTIVE_COMMAND_PREVIEW,
+    CURSOR_INTERACTIVE_COMMAND_PREVIEW,
+    ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW,
+  ].map((command) => command.replace(LAUNCH_CHOICE_FLAGS, '')),
+)
+
+/**
+ * True for an interactive agent launch with no prompt of its own, whatever
+ * model and effort it picked: the agent comes up waiting for input.
+ */
+export function isBareAgentLaunch(command: string): boolean {
+  return BARE_LAUNCH_SHAPES.has(command.trim().replace(LAUNCH_CHOICE_FLAGS, ''))
 }

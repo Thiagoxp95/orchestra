@@ -1,7 +1,4 @@
-import {
-  ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW,
-  CLAUDE_INTERACTIVE_COMMAND_PREVIEW,
-} from '../../../shared/action-utils'
+import { buildAgentSpinUpCommand, type AgentLaunchChoice } from '../../../shared/action-utils'
 import type { CustomAction } from '../../../shared/types'
 
 export type SpinUpAgent = 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity'
@@ -10,6 +7,8 @@ export interface WorktreeCreationInput {
   branch: string
   selectedActionIds: string[]
   spinUp: SpinUpAgent | null
+  /** Model and effort for the spun-up agent; left out, it launches on the defaults. */
+  choice?: AgentLaunchChoice
 }
 
 // Dependencies injected by the caller so this flow stays pure and testable.
@@ -36,7 +35,7 @@ export interface WorktreeCreationDeps {
 export async function runWorktreeCreation(
   deps: WorktreeCreationDeps,
   workspaceId: string,
-  { branch, selectedActionIds, spinUp }: WorktreeCreationInput,
+  { branch, selectedActionIds, spinUp, choice }: WorktreeCreationInput,
 ): Promise<{ success: boolean; error?: string }> {
   const mainRoot = deps.workspace.trees[0].rootDir
   const result = await deps.createWorktree(mainRoot, branch, deps.worktreesDir)
@@ -56,17 +55,7 @@ export async function runWorktreeCreation(
   }
 
   if (spinUp) {
-    // Claude goes through the shared preview constant rather than a bare
-    // `claude` of its own: that string is what carries the pinned session
-    // defaults (see CLAUDE_DEFAULT_MODEL) and what every "is this an
-    // interactive agent launch?" check compares against.
-    const initialCommand =
-      spinUp === 'claude' ? CLAUDE_INTERACTIVE_COMMAND_PREVIEW
-      : spinUp === 'codex' ? 'codex'
-      : spinUp === 'cursor' ? 'agent --force --model composer-2-fast'
-      : spinUp === 'antigravity' ? ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW
-      : undefined
-    deps.createSession(workspaceId, initialCommand, spinUp, newTreeIndex)
+    deps.createSession(workspaceId, buildAgentSpinUpCommand(spinUp, choice), spinUp, newTreeIndex)
   }
 
   return { success: true }

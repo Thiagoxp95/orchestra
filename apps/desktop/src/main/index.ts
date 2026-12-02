@@ -143,6 +143,7 @@ import {
   CURSOR_INTERACTIVE_COMMAND_PREVIEW,
   CURSOR_PRINT_COMMAND_PREVIEW,
   isAgentResumeCommand,
+  isBareAgentLaunch,
   isCodexInteractiveInitialCommand,
 } from '../shared/action-utils'
 import { listRecentAgentSessions } from './agent-session-history'
@@ -384,6 +385,7 @@ function isAgentInitialCommand(initialCommand?: string): boolean {
     || trimmed.startsWith(`${ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW} `)
     || trimmed === ANTIGRAVITY_PRINT_COMMAND_PREVIEW
     || trimmed.startsWith(`${ANTIGRAVITY_PRINT_COMMAND_PREVIEW} `)
+    || isBareAgentLaunch(trimmed)
   )
 }
 

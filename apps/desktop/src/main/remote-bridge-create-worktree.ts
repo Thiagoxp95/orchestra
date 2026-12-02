@@ -2,13 +2,14 @@
 // its own module (free of Electron imports) so it is unit-testable, mirroring
 // the other remote-bridge helpers (sanitize/batcher/settle).
 
+import { parseAgentLaunchChoiceOrDefault, type AgentLaunchChoice } from '../shared/action-utils'
 import type { SessionOrigin } from '../shared/types'
 
 export type SpinUpAgent = 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity'
 
 const SPIN_UP_AGENTS: SpinUpAgent[] = ['terminal', 'claude', 'codex', 'cursor', 'antigravity']
 
-export interface CreateWorktreePayload {
+export interface CreateWorktreePayload extends AgentLaunchChoice {
   workspaceId: string
   branch: string
   selectedActionIds: string[]
@@ -27,5 +28,6 @@ export function normalizeCreateWorktreePayload(payload: unknown): CreateWorktree
     selectedActionIds: Array.isArray(p.selectedActionIds) ? p.selectedActionIds.map((x) => String(x)) : [],
     spinUp,
     origin: p.origin === 'mcp' ? 'mcp' : 'user',
+    ...parseAgentLaunchChoiceOrDefault(spinUp, p),
   }
 }

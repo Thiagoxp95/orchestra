@@ -1,11 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '../store/app-store'
-import {
-  ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW,
-  CLAUDE_INTERACTIVE_COMMAND_PREVIEW,
-  CODEX_INTERACTIVE_COMMAND_PREVIEW,
-  CURSOR_INTERACTIVE_COMMAND_PREVIEW,
-} from '../../../shared/action-utils'
+import { buildAgentSpinUpCommand } from '../../../shared/action-utils'
 import { startResumedSession } from '../utils/start-resumed-session'
 import { destroyWorktrees } from '../utils/worktree-cleanup'
 
@@ -28,7 +23,7 @@ import { destroyWorktrees } from '../utils/worktree-cleanup'
  */
 export function useRemoteWorktreeActions(): void {
   useEffect(() => {
-    return window.electronAPI.onRemoteSpawnInTree(({ workspaceId, treeIndex, agent, actionId, origin }) => {
+    return window.electronAPI.onRemoteSpawnInTree(({ workspaceId, treeIndex, agent, actionId, model, effort, origin }) => {
       const state = useAppStore.getState()
       const ws = state.workspaces[workspaceId]
       if (!ws || !ws.trees[treeIndex]) return
@@ -40,12 +35,7 @@ export function useRemoteWorktreeActions(): void {
         // --dangerously-skip-permissions, Codex's --dangerously-bypass-approvals-
         // and-sandbox). Bare `claude`/`codex` here meant remote sessions hit the
         // interactive permission prompt — which the phone can't easily answer.
-        const initialCommand =
-          agent === 'claude' ? CLAUDE_INTERACTIVE_COMMAND_PREVIEW
-          : agent === 'codex' ? CODEX_INTERACTIVE_COMMAND_PREVIEW
-          : agent === 'cursor' ? CURSOR_INTERACTIVE_COMMAND_PREVIEW
-          : agent === 'antigravity' ? ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW
-          : undefined
+        const initialCommand = buildAgentSpinUpCommand(agent, { model, effort })
         state.createSession(workspaceId, initialCommand, undefined, undefined, undefined, agent, undefined, treeIndex, undefined, origin)
       } else if (actionId) {
         const action = ws.customActions.find((a) => a.id === actionId)

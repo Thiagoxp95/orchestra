@@ -23,6 +23,8 @@ import { loadPersistedData } from '../persistence'
 import { sendPrompt, type PromptSendDeps } from '../remote-bridge-tui-write'
 import type { MirroredUpdate } from '../remote-bridge-update'
 import { hasRecentTerminalOutput } from '../terminal-output-buffer'
+import { buildAgentSpinUpCommand, parseAgentLaunchChoice, type AgentLaunchChoice } from '../../shared/action-utils'
+import type { AgentProvider } from '../../shared/agent-controls'
 import { sendRemoteCommand } from './api'
 import { getRemoteState } from './runtime-state'
 
@@ -37,6 +39,29 @@ type Tool = {
 
 const AGENTS = ['terminal', 'claude', 'codex', 'cursor', 'antigravity']
 const ACTION_TYPES = ['cli', 'claude', 'codex', 'cursor', 'antigravity']
+
+/** The model/effort arguments open_session and create_worktree take for the agent they start. */
+const LAUNCH_CHOICE_PROPS = {
+  model: {
+    type: 'string',
+    description:
+      "Model for the agent, as its CLI names it. claude: an alias (fable, opus, sonnet, haiku) or a full id (claude-fable-5-2). " +
+      'antigravity: an id from `agy models`, whose suffix is the effort (gemini-4-neon-low, gemini-4-carbon-high). ' +
+      'codex: an OpenAI model id (gpt-5.4-codex). cursor: an id from `agent --list-models`. Leave out for the default.',
+  },
+  effort: {
+    enum: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    description: 'Reasoning effort. claude and antigravity: low to max. codex: minimal to xhigh. cursor: none. Leave out for the default.',
+  },
+}
+
+/** The validated choice for `agent`, or {} when none was asked for. A choice with no agent to apply it to is an error. */
+function launchChoice(agent: unknown, args: Json): AgentLaunchChoice {
+  const asked = (args.model ?? '') !== '' || (args.effort ?? '') !== ''
+  if (!asked) return {}
+  if (!agent || agent === 'terminal') throw new Error('model and effort need an agent (claude, codex, cursor or antigravity)')
+  return parseAgentLaunchChoice(agent as AgentProvider, args)
+}
 
 const KEYS: Record<string, string> = {
   enter: '\r', tab: '\t', 'shift-tab': '\x1b[Z', escape: '\x1b', backspace: '\x7f', space: ' ',
@@ -269,15 +294,17 @@ const TOOLS: Tool[] = [
         branch: str,
         actionIds: { type: 'array', items: str, description: 'Custom action ids to run in the new tree (see get_state).' },
         spinUp: { enum: AGENTS },
+        ...LAUNCH_CHOICE_PROPS,
       },
       required: ['workspaceId', 'branch'],
     },
-    run: async ({ workspaceId, branch, actionIds, spinUp }) => {
+    run: async ({ workspaceId, branch, actionIds, spinUp, ...rest }) => {
       const ws = workspace(workspaceId)
       if (typeof branch !== 'string' || !branch.trim()) throw new Error('branch is required')
+      const choice = launchChoice(spinUp, rest)
       const before = ws.trees.length
       await sendRemoteCommand('createWorktree', '', {
-        workspaceId: ws.id, branch, selectedActionIds: actionIds ?? [], spinUp: spinUp ?? null, origin: 'mcp',
+        workspaceId: ws.id, branch, selectedActionIds: actionIds ?? [], spinUp: spinUp ?? null, ...choice, origin: 'mcp',
       })
       const index = await waitFor(() => {
         const trees = workspace(ws.id).trees
@@ -286,7 +313,8 @@ const TOOLS: Tool[] = [
       if (index === null) return 'Requested; the worktree has not appeared yet — check get_state.'
       if (!spinUp) return { treeIndex: index, sessionIds: treeSessionIds(ws.id, index) }
       const sessionId = await waitFor(() => spunUpSession(ws.id, index, spinUp), 10_000)
-      return { treeIndex: index, ...(sessionId ? { sessionId } : {}), sessionIds: treeSessionIds(ws.id, index) }
+      const command = buildAgentSpinUpCommand(spinUp, choice)
+      return { treeIndex: index, ...(sessionId ? { sessionId } : {}), ...(command ? { command } : {}), sessionIds: treeSessionIds(ws.id, index) }
     },
   },
   {
@@ -395,21 +423,30 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'open_session',
-    description: 'Open a new terminal or agent (claude/codex/cursor, launched with bypass permissions) in a tree and focus it. Returns the new sessionId.',
+    description:
+      'Open a new terminal or agent (claude/codex/cursor/antigravity, launched with bypass permissions) in a tree and focus it, ' +
+      'optionally on a given model and effort. Returns the new sessionId and the command the agent launched with.',
     inputSchema: {
       type: 'object',
-      properties: { workspaceId: str, treeIndex: { ...int, description: "Defaults to the workspace's active tree." }, agent: { enum: AGENTS } },
+      properties: {
+        workspaceId: str,
+        treeIndex: { ...int, description: "Defaults to the workspace's active tree." },
+        agent: { enum: AGENTS },
+        ...LAUNCH_CHOICE_PROPS,
+      },
       required: ['workspaceId', 'agent'],
     },
-    run: async ({ workspaceId, treeIndex, agent }) => {
+    run: async ({ workspaceId, treeIndex, agent, ...rest }) => {
       const ws = workspace(workspaceId)
       if (!AGENTS.includes(agent)) throw new Error(`agent must be one of ${AGENTS.join(', ')}`)
+      const choice = launchChoice(agent, rest)
       const index = Number.isInteger(treeIndex) ? treeIndex : ws.activeTreeIndex
       if (!ws.trees[index]) throw new Error(`No tree ${index} in ${ws.name}`)
       const before = treeSessionIds(ws.id, index)
-      await sendRemoteCommand('spawnInTree', '', { workspaceId: ws.id, treeIndex: index, agent, origin: 'mcp' })
+      await sendRemoteCommand('spawnInTree', '', { workspaceId: ws.id, treeIndex: index, agent, ...choice, origin: 'mcp' })
       const sessionId = await awaitNewSession(ws.id, index, before, 10_000)
-      return sessionId ? { sessionId } : 'Requested; the session has not appeared yet — check get_state.'
+      const command = buildAgentSpinUpCommand(agent, choice)
+      return sessionId ? { sessionId, ...(command ? { command } : {}) } : 'Requested; the session has not appeared yet — check get_state.'
     },
   },
   {

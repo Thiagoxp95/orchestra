@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildAgentSpinUpCommand,
+  isBareAgentLaunch,
+  parseAgentLaunchChoiceOrDefault,
+  CURSOR_INTERACTIVE_COMMAND_PREVIEW,
   ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW,
   ANTIGRAVITY_PRINT_COMMAND_PREVIEW,
   buildActionCommand,
@@ -239,5 +243,40 @@ describe('resume commands', () => {
     expect(isAgentResumeCommand(CODEX_INTERACTIVE_COMMAND_PREVIEW)).toBe(false)
     expect(isAgentResumeCommand("claude --dangerously-skip-permissions 'resume the work'")).toBe(false)
     expect(isAgentResumeCommand(undefined)).toBe(false)
+  })
+})
+
+describe('buildAgentSpinUpCommand', () => {
+  it('launches on the house defaults when nothing is picked', () => {
+    expect(buildAgentSpinUpCommand('claude')).toBe(CLAUDE_INTERACTIVE_COMMAND_PREVIEW)
+    expect(buildAgentSpinUpCommand('codex')).toBe(CODEX_INTERACTIVE_COMMAND_PREVIEW)
+    expect(buildAgentSpinUpCommand('cursor')).toBe(CURSOR_INTERACTIVE_COMMAND_PREVIEW)
+    expect(buildAgentSpinUpCommand('antigravity')).toBe(ANTIGRAVITY_INTERACTIVE_COMMAND_PREVIEW)
+    expect(buildAgentSpinUpCommand('terminal')).toBeUndefined()
+  })
+
+  it('swaps in the picked model and effort in each CLI\'s own flags', () => {
+    expect(buildAgentSpinUpCommand('claude', { model: 'fable', effort: 'xhigh' })).toBe('claude --model fable --effort xhigh --dangerously-skip-permissions')
+    expect(buildAgentSpinUpCommand('codex', { model: 'gpt-5.4', effort: 'low' })).toMatch(/^codex --model gpt-5\.4 -c model_reasoning_effort="low" /)
+    expect(buildAgentSpinUpCommand('cursor', { model: 'gpt-5' })).toBe('agent --force --model gpt-5')
+    expect(buildAgentSpinUpCommand('antigravity', { model: 'gemini-4-neon-low', effort: 'low' })).toBe('agy --model gemini-4-neon-low --effort low --dangerously-skip-permissions')
+  })
+})
+
+describe('isBareAgentLaunch', () => {
+  it('counts a launch on any model as waiting for input, and one with a prompt as a run', () => {
+    expect(isBareAgentLaunch(buildAgentSpinUpCommand('claude', { model: 'sonnet', effort: 'low' })!)).toBe(true)
+    expect(isBareAgentLaunch(buildAgentSpinUpCommand('codex', { model: 'gpt-5.4', effort: 'minimal' })!)).toBe(true)
+    expect(isBareAgentLaunch(buildAgentSpinUpCommand('cursor', { model: 'gpt-5' })!)).toBe(true)
+    expect(isBareAgentLaunch(`${CLAUDE_INTERACTIVE_COMMAND_PREVIEW} 'fix the build'`)).toBe(false)
+    expect(isBareAgentLaunch('bun dev')).toBe(false)
+  })
+})
+
+describe('parseAgentLaunchChoiceOrDefault', () => {
+  it('drops what the agent cannot take instead of failing the launch', () => {
+    expect(parseAgentLaunchChoiceOrDefault('claude', { model: 'fable', effort: 'minimal' })).toEqual({})
+    expect(parseAgentLaunchChoiceOrDefault('terminal', { model: 'fable' })).toEqual({})
+    expect(parseAgentLaunchChoiceOrDefault('codex', { effort: 'minimal' })).toEqual({ effort: 'minimal' })
   })
 })

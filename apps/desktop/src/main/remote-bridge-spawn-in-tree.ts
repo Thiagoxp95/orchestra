@@ -2,13 +2,14 @@
 // terminal/agent or run a custom action in a specific workspace tree (worktree).
 // Kept free of Electron imports so it is unit-testable, like the other bridge helpers.
 
+import { parseAgentLaunchChoiceOrDefault, type AgentLaunchChoice } from '../shared/action-utils'
 import type { SessionOrigin } from '../shared/types'
 
 export type SpinUpAgent = 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity'
 
 const SPIN_UP_AGENTS: SpinUpAgent[] = ['terminal', 'claude', 'codex', 'cursor', 'antigravity']
 
-export interface SpawnInTreePayload {
+export interface SpawnInTreePayload extends AgentLaunchChoice {
   workspaceId: string
   treeIndex: number
   /** Spin up this agent (terminal/claude/codex/cursor), or null when running an action. */
@@ -30,5 +31,6 @@ export function normalizeSpawnInTreePayload(payload: unknown): SpawnInTreePayloa
     agent,
     actionId: typeof p.actionId === 'string' ? p.actionId : null,
     origin: p.origin === 'mcp' ? 'mcp' : 'user',
+    ...parseAgentLaunchChoiceOrDefault(agent, p),
   }
 }

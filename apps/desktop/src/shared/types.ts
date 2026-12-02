@@ -724,8 +724,8 @@ export interface ElectronAPI {
 
   // Remote control (web → bridge → renderer): run a custom action like a NavBar tap
   onRemoteRunAction: (callback: (data: { workspaceId: string; actionId: string }) => void) => () => void
-  onRemoteCreateWorktree: (callback: (data: { workspaceId: string; branch: string; selectedActionIds: string[]; spinUp: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null; origin: SessionOrigin }) => void) => () => void
-  onRemoteSpawnInTree: (callback: (data: { workspaceId: string; treeIndex: number; agent: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null; actionId: string | null; origin: SessionOrigin }) => void) => () => void
+  onRemoteCreateWorktree: (callback: (data: { workspaceId: string; branch: string; selectedActionIds: string[]; spinUp: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null; model?: string; effort?: AgentReasoningEffort; origin: SessionOrigin }) => void) => () => void
+  onRemoteSpawnInTree: (callback: (data: { workspaceId: string; treeIndex: number; agent: 'terminal' | 'claude' | 'codex' | 'cursor' | 'antigravity' | null; actionId: string | null; model?: string; effort?: AgentReasoningEffort; origin: SessionOrigin }) => void) => () => void
   /** Register a folder as a workspace, like the New Workspace dialog (MCP create_workspace). */
   onRemoteCreateWorkspace: (callback: (data: { name: string; rootDir: string }) => void) => () => void
   onRemoteRemoveWorktree: (callback: (data: { workspaceId: string; treeIndex: number }) => void) => () => void
